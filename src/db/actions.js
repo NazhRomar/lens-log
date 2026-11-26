@@ -1,4 +1,5 @@
 import { db } from './db';
+import { planSessionRepair } from '../domain/wear';
 import { cancelAll, ensurePermission } from '../platform/notifications';
 import { syncReminders } from '../platform/reminders';
 import { clearWidget, syncWidget } from '../platform/widget';
@@ -15,14 +16,37 @@ export async function resetAllData() {
 // Every change that affects a reminder goes through here, so reminders are
 // re-synced right after the database is updated.
 
-async function getActiveSession() {
-  return db.sessions.filter((s) => s.endedAt == null).first();
+// Wear sessions: the "is a session open?" check and the write happen in ONE
+// read-write transaction. IndexedDB runs overlapping read-write transactions
+// on the same table one after another, so two Put ins arriving at the same
+// moment (a widget tap delivered twice) can't both see "not wearing" and
+// create two overlapping sessions that double the wear time.
+
+function openSessions() {
+  return db.sessions.filter((s) => s.endedAt == null).toArray();
+}
+
+async function putInTx(now) {
+  if ((await openSessions()).length > 0) return false;
+  await db.sessions.add({ startedAt: now, endedAt: null, endedEstimated: false });
+  return true;
+}
+
+async function takeOutTx(at, estimated) {
+  const open = await openSessions();
+  if (open.length === 0) return false;
+  // Close every open session (normally exactly one).
+  for (const s of open) {
+    const endedAt = Math.min(Date.now(), Math.max(s.startedAt, at));
+    await db.sessions.update(s.id, { endedAt, endedEstimated: estimated });
+  }
+  return true;
 }
 
 /** Starts a wear session now. Does nothing if one is already running. */
 export async function putIn() {
-  if (await getActiveSession()) return;
-  await db.sessions.add({ startedAt: Date.now(), endedAt: null, endedEstimated: false });
+  const started = await db.transaction('rw', db.sessions, () => putInTx(Date.now()));
+  if (!started) return;
   await ensurePermission().catch(() => false);
   await syncReminders();
 }
@@ -33,11 +57,38 @@ export async function putIn() {
  * @param {boolean} [estimated] true when the user filled in the time afterwards
  */
 export async function takeOut(at = Date.now(), estimated = false) {
-  const active = await getActiveSession();
-  if (!active) return;
-  const endedAt = Math.min(Date.now(), Math.max(active.startedAt, at));
-  await db.sessions.update(active.id, { endedAt, endedEstimated: estimated });
+  const ended = await db.transaction('rw', db.sessions, () => takeOutTx(at, estimated));
+  if (ended) await syncReminders();
+}
+
+/** Widget button: put in if not wearing, otherwise take out — decided and written atomically. */
+export async function toggleWear() {
+  const result = await db.transaction('rw', db.sessions, async () => {
+    if ((await openSessions()).length > 0) {
+      await takeOutTx(Date.now(), false);
+      return 'out';
+    }
+    await putInTx(Date.now());
+    return 'in';
+  });
   await syncReminders();
+  return result;
+}
+
+/**
+ * Merges overlapping wear sessions left by the old double-tap bug, so totals
+ * and history are right again. Runs at startup; does nothing when clean.
+ * Returns how many duplicate sessions were removed.
+ */
+export async function repairSessions() {
+  const removed = await db.transaction('rw', db.sessions, async () => {
+    const { updates, removeIds } = planSessionRepair(await db.sessions.toArray());
+    for (const u of updates) await db.sessions.update(u.id, { endedAt: u.endedAt });
+    if (removeIds.length) await db.sessions.bulkDelete(removeIds);
+    return removeIds.length;
+  });
+  if (removed) await syncReminders();
+  return removed;
 }
 
 /**

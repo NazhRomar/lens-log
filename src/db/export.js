@@ -2,6 +2,7 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { isNative } from '../platform/native';
 import { syncReminders } from '../platform/reminders';
+import { repairSessions } from './actions';
 import { db } from './db';
 
 const FORMAT = 'lenslog-backup';
@@ -57,5 +58,7 @@ export async function importData(json) {
       if (Array.isArray(rows) && rows.length) await table.bulkPut(rows);
     }
   });
+  // Backups made before the double-count fix may contain overlapping sessions.
+  await repairSessions();
   await syncReminders();
 }

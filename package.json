@@ -10,7 +10,8 @@
     "icons": "pwa-assets-generator",
     "android:sync": "vite build && cap sync android",
     "android:open": "cap open android",
-    "android:icons": "node scripts/android-icons.mjs"
+    "android:icons": "node scripts/android-icons.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
@@ -34,8 +35,10 @@
     "@tailwindcss/vite": "^4.3.4",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^6.2.1",
+    "fake-indexeddb": "^6.2.8",
     "tailwindcss": "^4.3.4",
     "vite": "^8.3.6",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
   }
 }

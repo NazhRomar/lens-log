@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { App as CapApp } from '@capacitor/app';
-import { putIn, takeOut } from '../db/actions';
+import { takeOut, toggleWear } from '../db/actions';
 import { db } from '../db/db';
 import { runBackHandlers } from './back';
+import { createLinkGate } from './linkGate';
 import { isNative } from './native';
 import { ACTIONS, ACTION_IDS, onNotificationAction } from './notifications';
 import { syncReminders } from './reminders';
@@ -11,13 +12,14 @@ import { syncReminders } from './reminders';
 const SCHEME = 'com.nazhromar.lenslog://';
 const HANDLED_KEY = 'lenslog.handledLaunchUrl';
 
+// One widget tap can arrive twice (cold start, or a double-tap): handle it once.
+const allowLink = createLinkGate(3000);
+
 /** Widget "Put in / Take out": log it, then go back to the home screen. */
-async function toggleWear() {
+async function toggleFromWidget() {
   const settings = await db.settings.get('settings');
   if (!settings?.onboarded) return false;
-  const active = await db.sessions.filter((s) => s.endedAt == null).first();
-  if (active) await takeOut();
-  else await putIn();
+  await toggleWear();
   return true;
 }
 
@@ -39,10 +41,10 @@ export default function NativeBridge() {
     if (!isNative) return undefined;
 
     async function openLink(url) {
-      if (!url?.startsWith(SCHEME)) return;
+      if (!url?.startsWith(SCHEME) || !allowLink(url)) return;
       const path = url.slice(SCHEME.length);
       if (path === 'wear/toggle') {
-        if (await toggleWear()) {
+        if (await toggleFromWidget()) {
           navigate('/');
           CapApp.minimizeApp();
         }

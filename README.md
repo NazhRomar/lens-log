@@ -66,6 +66,7 @@ npm run android:open
 ```bash
 npm run dev        # web version at http://localhost:5173
 npm run build      # production web build in dist/
+npm test           # unit tests (wear totals, session repair, put in / take out safety)
 ```
 
 The web version works in any browser and can be installed as a PWA, but reminders only work in the Android app.

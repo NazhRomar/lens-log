@@ -8,25 +8,77 @@ export function sessionDuration(session, now) {
   return Math.max(0, end - session.startedAt);
 }
 
+/**
+ * Time covered by the sessions inside [from, to). Overlapping sessions are
+ * counted once (union of intervals), so a duplicated session can never
+ * double the total.
+ */
+export function wornBetween(sessions, from, to, now) {
+  const spans = sessions
+    .map((s) => [Math.max(s.startedAt, from), Math.min(s.endedAt ?? now, to)])
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0]);
+  let total = 0;
+  let curStart = null;
+  let curEnd = null;
+  for (const [a, b] of spans) {
+    if (curEnd === null || a > curEnd) {
+      if (curEnd !== null) total += curEnd - curStart;
+      curStart = a;
+      curEnd = b;
+    } else if (b > curEnd) {
+      curEnd = b;
+    }
+  }
+  if (curEnd !== null) total += curEnd - curStart;
+  return total;
+}
+
 /** Total wear time today, counting only the part of each session after midnight. */
 export function wornToday(sessions, now) {
-  const midnight = startOfDay(now).getTime();
-  return sessions.reduce((sum, s) => {
-    const start = Math.max(s.startedAt, midnight);
-    const end = s.endedAt ?? now;
-    return end > start ? sum + (end - start) : sum;
-  }, 0);
+  return wornBetween(sessions, startOfDay(now).getTime(), now, now);
 }
 
 /** Wear time within one calendar day; sessions crossing midnight are split between days. */
 export function wornOnDay(sessions, day, now) {
   const start = startOfDay(day).getTime();
-  const end = Math.min(addDays(start, 1).getTime(), now);
-  return sessions.reduce((sum, s) => {
-    const a = Math.max(s.startedAt, start);
-    const b = Math.min(s.endedAt ?? now, end);
-    return b > a ? sum + (b - a) : sum;
-  }, 0);
+  return wornBetween(sessions, start, Math.min(addDays(start, 1).getTime(), now), now);
+}
+
+/**
+ * Finds sessions that overlap (e.g. two "Put in"s logged for the same tap)
+ * and merges each overlapping group into its earliest session.
+ * Returns { updates: [{id, endedAt}], removeIds: [id] } — empty when clean.
+ * A merged group stays open if any session in it is still open.
+ */
+export function planSessionRepair(sessions) {
+  const sorted = [...sessions].sort((a, b) => a.startedAt - b.startedAt || a.id - b.id);
+  const updates = [];
+  const removeIds = [];
+  let keep = null;
+  let keepEnd = null; // null = open
+  let changed = false;
+
+  const flush = () => {
+    if (keep && changed) updates.push({ id: keep.id, endedAt: keepEnd });
+  };
+
+  for (const s of sorted) {
+    const end = s.endedAt ?? null;
+    const overlaps = keep && (keepEnd === null || s.startedAt < keepEnd);
+    if (overlaps) {
+      removeIds.push(s.id);
+      if (keepEnd !== null && (end === null || end > keepEnd)) keepEnd = end;
+      changed = true;
+    } else {
+      flush();
+      keep = s;
+      keepEnd = end;
+      changed = false;
+    }
+  }
+  flush();
+  return { updates, removeIds };
 }
 
 /** 'ok' | 'near' (within 1h of max) | 'over' */

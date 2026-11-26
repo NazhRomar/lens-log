@@ -9,12 +9,19 @@ import OnboardingPage from './features/onboarding/OnboardingPage';
 import SettingsPage from './features/settings/SettingsPage';
 import SuppliesPage from './features/supplies/SuppliesPage';
 import { useApplyTheme, useSettings } from './hooks/useSettings';
+import { repairSessions } from './db/actions';
 import NativeBridge from './platform/NativeBridge';
 import { syncReminders } from './platform/reminders';
 
 export default function App() {
   const settings = useSettings();
   useApplyTheme(settings?.theme);
+
+  // Once per launch: merge any overlapping wear sessions left by the old
+  // widget double-tap bug, so today's total and History are right.
+  useEffect(() => {
+    repairSessions().catch((err) => console.warn('Could not repair sessions', err));
+  }, []);
 
   // Rebuild reminders on launch and when wear/replacement settings change.
   useEffect(() => {

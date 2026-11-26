@@ -3,7 +3,7 @@ import { addDays, startOfDay } from 'date-fns';
 import { db } from '../db/db';
 import { cycleStatus, sameSchedule } from '../domain/cycles';
 import { isLowStock } from '../domain/supplies';
-import { wornOnDay } from '../domain/wear';
+import { wornBetween } from '../domain/wear';
 import { isNative } from './native';
 
 // Native side: android/app/src/main/java/com/nazhromar/lenslog/
@@ -64,7 +64,9 @@ export async function syncWidget() {
       eyeLabel,
       daily: settings?.lensType === 'daily',
       wearingSince: active ? active.startedAt : NONE,
-      wornEarlierMs: wornOnDay(ended, today, now),
+      // Earlier today = before the running session starts, so the widget's
+      // live clock (earlier + running) can never count the same time twice.
+      wornEarlierMs: wornBetween(ended, today, active ? Math.max(today, active.startedAt) : now, now),
       wornDay: today,
       maxHours: settings?.maxWearHours ?? 10,
       caseDue: supplyDue(supplies.case),

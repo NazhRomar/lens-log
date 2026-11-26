@@ -3,7 +3,7 @@ import { syncWidget } from './widget';
 import { db } from '../db/db';
 import { cycleStatus, sameSchedule } from '../domain/cycles';
 import { supplyStatus } from '../domain/supplies';
-import { HOUR, wornOnDay } from '../domain/wear';
+import { HOUR, wornBetween } from '../domain/wear';
 import { ACTIONS, IDS, cancel, schedule } from './notifications';
 import { isNative } from './native';
 
@@ -67,7 +67,8 @@ async function syncWear(settings, now) {
     .between(dayStart - 24 * HOUR, active.startedAt)
     .filter((s) => s.id !== active.id && s.endedAt != null)
     .toArray();
-  const wornEarlier = wornOnDay(earlier, dayStart, now);
+  // Only time before this session started, so nothing is counted twice.
+  const wornEarlier = wornBetween(earlier, dayStart, Math.max(dayStart, active.startedAt), now);
   const limitAt = active.startedAt + max * HOUR - wornEarlier;
 
   await schedule({
