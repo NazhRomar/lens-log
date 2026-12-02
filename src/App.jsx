@@ -5,6 +5,7 @@ import GuidePage from './features/guide/GuidePage';
 import GuideTopicPage from './features/guide/GuideTopicPage';
 import HistoryPage from './features/history/HistoryPage';
 import HomePage from './features/home/HomePage';
+import LensEditorPage from './features/lenses/LensEditorPage';
 import OnboardingPage from './features/onboarding/OnboardingPage';
 import SettingsPage from './features/settings/SettingsPage';
 import SuppliesPage from './features/supplies/SuppliesPage';
@@ -26,7 +27,7 @@ export default function App() {
   // Rebuild reminders on launch and when wear/replacement settings change.
   useEffect(() => {
     if (settings?.onboarded) syncReminders();
-  }, [settings?.onboarded, settings?.maxWearHours, settings?.replacementDays]);
+  }, [settings?.onboarded, settings?.maxWearHours]);
 
   if (!settings) return null; // database still opening
 
@@ -48,6 +49,7 @@ function AppRoutes() {
           <Route path="supplies" element={<SuppliesPage />} />
           <Route path="history" element={<HistoryPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="settings/lens/:lensId" element={<LensEditorPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
     </Routes>

@@ -4,7 +4,7 @@ import { db } from '../db/db';
 import { cycleStatus, sameSchedule } from '../domain/cycles';
 import { supplyStatus } from '../domain/supplies';
 import { HOUR, wornBetween } from '../domain/wear';
-import { ACTIONS, IDS, cancel, schedule } from './notifications';
+import { ACTIONS, IDS, REPLACEMENT_ID_BASE, cancel, cancelRange, schedule } from './notifications';
 import { isNative } from './native';
 
 const DUE_AT = { hour: 7, minute: 30 }; // morning of the replacement day
@@ -14,39 +14,52 @@ function atTime(day, { hour, minute }) {
   return setMinutes(setHours(startOfDay(day), hour), minute);
 }
 
-async function syncReplacement(settings, now) {
-  await cancel(IDS.replaceLeft, IDS.replaceRight, IDS.replaceLeftSoon, IDS.replaceRightSoon);
-  if (settings.replacementDays <= 1) return; // daily lenses: nothing to count down
+/** Notification ids for one lens set's replacement reminders (k: 0 left/both due, 1 right due, 2 left/both soon, 3 right soon). */
+const replacementId = (lensId, k) => REPLACEMENT_ID_BASE + lensId * 4 + k;
 
+/** Replacement reminders for every lens set: due morning and the evening before. */
+async function syncReplacement(now) {
+  // Clear all of them first: lens sets may have been removed or rescheduled.
+  await cancel(IDS.replaceLeft, IDS.replaceRight, IDS.replaceLeftSoon, IDS.replaceRightSoon); // pre-0.5 ids
+  await cancelRange(REPLACEMENT_ID_BASE, REPLACEMENT_ID_BASE + 1_000_000);
+
+  const lenses = await db.lenses.toArray();
   const open = await db.cycles.filter((c) => c.closedAt == null).toArray();
-  const left = open.find((c) => c.eye === 'left');
-  const right = open.find((c) => c.eye === 'right');
+  const named = lenses.length > 1; // name the lens in the text only when there are several
 
-  // One notification for both eyes when they share a schedule, otherwise one per eye.
-  const groups = sameSchedule(left, right)
-    ? [{ cycle: left, ids: [IDS.replaceLeft, IDS.replaceLeftSoon], what: 'lenses', both: true }]
-    : [
-        left && { cycle: left, ids: [IDS.replaceLeft, IDS.replaceLeftSoon], what: 'left lens' },
-        right && { cycle: right, ids: [IDS.replaceRight, IDS.replaceRightSoon], what: 'right lens' },
-      ].filter(Boolean);
+  for (const lens of lenses) {
+    if (lens.replacementDays <= 1) continue; // daily lenses: nothing to count down
+    const left = open.find((c) => c.lensId === lens.id && c.eye === 'left');
+    const right = open.find((c) => c.lensId === lens.id && c.eye === 'right');
+    const prefix = named ? `${lens.name} ` : '';
 
-  for (const { cycle, ids, what, both } of groups) {
-    const { replaceBy } = cycleStatus(cycle, now);
-    const [dueId, soonId] = ids;
-    await schedule({
-      id: dueId,
-      at: atTime(replaceBy, DUE_AT),
-      title: `New ${what} today`,
-      body: both ? 'Your lenses are due. Open a fresh pair for both eyes.' : `Your ${what} is due. Open a fresh one.`,
-      actionTypeId: ACTIONS.replace,
-    });
-    if (settings.replacementDays > 2) {
+    // One notification for both eyes when they share a schedule, otherwise one per eye.
+    const groups = sameSchedule(left, right)
+      ? [{ cycle: left, k: [0, 2], what: `${prefix}lenses`, both: true }]
+      : [
+          left && { cycle: left, k: [0, 2], what: `${prefix}left lens` },
+          right && { cycle: right, k: [1, 3], what: `${prefix}right lens` },
+        ].filter(Boolean);
+
+    for (const { cycle, k, what, both } of groups) {
+      const { replaceBy } = cycleStatus(cycle, now);
       await schedule({
-        id: soonId,
-        at: atTime(addDays(replaceBy, -1), SOON_AT),
-        title: `New ${what} tomorrow`,
-        body: 'Make sure you have a fresh pack ready.',
+        id: replacementId(lens.id, k[0]),
+        at: atTime(replaceBy, DUE_AT),
+        title: `New ${what} today`,
+        body: both ? 'They’re due. Open a fresh pair for both eyes.' : `It’s due. Open a fresh one.`,
+        actionTypeId: ACTIONS.replace,
+        extra: { lensId: lens.id },
       });
+      if (lens.replacementDays > 2) {
+        await schedule({
+          id: replacementId(lens.id, k[1]),
+          at: atTime(addDays(replaceBy, -1), SOON_AT),
+          title: `New ${what} tomorrow`,
+          body: 'Make sure you have a fresh pack ready.',
+          extra: { lensId: lens.id },
+        });
+      }
     }
   }
 }
@@ -132,7 +145,7 @@ export async function syncReminders() {
     const settings = await db.settings.get('settings');
     if (!settings) return;
     const now = Date.now();
-    await syncReplacement(settings, now);
+    await syncReplacement(now);
     await syncWear(settings, now);
     await syncSupplies(now);
   } catch (err) {

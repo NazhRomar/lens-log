@@ -3,12 +3,17 @@
 //
 // `section` is either a section id, or an object choosing the section by lens
 // type ({ daily: ..., default: ... }); null hides the topic for that lens type.
+//
+// Writing style: one action per step, short sentences, imperative. Put the
+// "why" in the tip, not the body.
 
 export const DISCLAIMER = "General guidance only. Always follow your eye care professional's instructions.";
 
 function newPairTitle(settings) {
   if (settings.lensType === 'biweekly') return 'Every 2 weeks';
   if (settings.lensType === 'monthly') return 'Every month';
+  if (settings.lensType === 'quarterly') return 'Every 3 months';
+  if (settings.lensType === 'yearly') return 'Every year';
   return `Every ${settings.replacementDays} days`;
 }
 
@@ -16,6 +21,7 @@ const SECTIONS = [
   { id: 'routine', title: () => 'Daily routine' },
   { id: 'newPair', title: newPairTitle },
   { id: 'safety', title: () => 'Safety' },
+  { id: 'know', title: () => 'Good to know' },
 ];
 
 function sectionOf(topic, lensType) {
@@ -24,13 +30,24 @@ function sectionOf(topic, lensType) {
   return s;
 }
 
-/** The guide's sections for the user's lens type, each with its topics. Empty sections are left out. */
+// Topics and steps may have `when: (settings) => boolean` to show only for
+// some users (e.g. colour lenses vs vision-correcting lenses).
+const shown = (item, settings) => !item.when || item.when(settings);
+const cosmetic = (s) => !!s.cosmetic;
+const corrective = (s) => !s.cosmetic;
+
+/** The guide's sections for the user's settings, each with its topics. Empty sections are left out. */
 export function guideSections(settings) {
   return SECTIONS.map((section) => ({
     id: section.id,
     title: section.title(settings),
-    topics: TOPICS.filter((t) => sectionOf(t, settings.lensType) === section.id),
+    topics: TOPICS.filter((t) => shown(t, settings) && sectionOf(t, settings.lensType) === section.id),
   })).filter((s) => s.topics.length > 0);
+}
+
+/** A topic's steps for the user's settings. */
+export function topicSteps(topic, settings) {
+  return settings ? topic.steps.filter((step) => shown(step, settings)) : topic.steps;
 }
 
 export const TOPICS = [
@@ -41,114 +58,114 @@ export const TOPICS = [
     summary: 'Pain, redness, blur, light sensitivity',
     steps: [
       {
-        title: 'Take your lenses out',
-        body: 'If you have eye pain, redness that does not go away, blurry vision, sensitivity to light, unusual discharge or watering, or a feeling that something is stuck, remove your lenses right away.',
+        title: 'Take your lenses out now',
+        body: 'Pain, redness that stays, blurry vision, light sensitivity, discharge, or a feeling that something is stuck: remove both lenses.',
       },
       {
-        title: 'Do not put them back in',
-        body: 'Leave the lenses out, even if your eye starts to feel better. Keep the lenses and case: your eye doctor may want to see them.',
+        title: 'Keep them out',
+        body: 'Don’t put them back in, even if your eye feels better. Keep the lenses and case to show your eye doctor.',
       },
       {
-        title: 'Contact an eye doctor promptly',
-        body: 'Call your eye doctor or optometrist the same day. Eye infections linked to contact lenses can get worse quickly.',
-        tip: 'If you have severe pain or a sudden loss of vision, seek urgent care.',
+        title: 'Call your eye doctor today',
+        body: 'Lens-related infections can get worse within hours.',
+        tip: 'Severe pain or sudden vision loss: go to urgent care.',
       },
     ],
   },
+
+  // ---- Daily routine -------------------------------------------------------
   {
     id: 'before-you-start',
     section: 'routine',
     title: 'Before you start',
-    summary: 'Wash and dry your hands',
+    summary: 'Clean, dry hands',
     steps: [
       {
         title: 'Wash your hands',
-        body: 'Use soap and water and wash for at least 20 seconds. Pick a mild soap without moisturizers or perfume, which can leave a film on the lens.',
+        body: 'Soap and water, 20 seconds. Use soap without moisturizer or perfume.',
       },
       {
-        title: 'Dry them completely',
-        body: 'Dry your hands with a clean, lint-free towel. Wet hands can transfer water to the lens, and lint sticks to it.',
-        tip: 'Never let tap water touch your lenses or case. It can carry germs that cause serious eye infections.',
+        title: 'Dry them fully',
+        body: 'Use a lint-free towel.',
+        tip: 'Tap water must never touch your lenses or case.',
       },
       {
-        title: 'Set up a clean space',
-        body: 'Work over a clean, flat surface, with a mirror, your case and fresh solution within reach. If you are at a sink, close the drain first so a dropped lens is not lost.',
-      },
-      {
-        title: 'Do things in the right order',
-        body: 'Put your lenses in before makeup and hand cream. Take them out before you remove makeup.',
+        title: 'Set up',
+        body: 'Mirror, case and fresh solution within reach. Close the sink drain.',
       },
     ],
   },
+  // Opening a pack: part of the daily routine for daily lenses (before putting in),
+  // its own section for everyone else.
   {
     id: 'opening-pack',
     section: { daily: 'routine', default: 'newPair' },
     title: 'Opening a blister pack',
-    summary: 'Peel, check, never use a torn lens',
+    summary: 'Check, peel, inspect',
     steps: [
       {
         title: 'Check the label',
-        body: 'Make sure the power on the pack matches the eye you are about to do, and that the pack is not past its expiry date.',
-        tip: 'Your left and right prescriptions are different. Check the label every time so the lenses never get swapped.',
+        body: 'Right power for this eye, and not past the expiry date.',
+        tip: 'Your left and right powers differ. Check every time.',
+        when: corrective,
+      },
+      {
+        title: 'Check the label',
+        body: 'Right colour, and not past the expiry date.',
+        when: cosmetic,
       },
       {
         title: 'Check the seal',
-        body: 'Do not use a lens if the foil is torn or the pack has leaked or dried out. Open a new one instead.',
+        body: 'Foil torn, or the pack leaked or dried out? Don’t use it.',
       },
       {
-        title: 'Shake and peel',
-        body: 'Shake the pack gently so the lens floats free, then hold it flat and slowly peel back the foil.',
+        title: 'Shake, then peel',
+        body: 'Shake gently so the lens floats, hold the pack flat, peel the foil back slowly.',
       },
       {
-        title: 'Take the lens out',
-        body: 'Slide the lens up the side of the blister with a clean fingertip. Do not use your nails or tweezers.',
+        title: 'Slide the lens out',
+        body: 'Use a clean fingertip, not nails or tweezers.',
       },
       {
-        title: 'Inspect the lens',
-        body: 'Look at it on your fingertip. If it is torn, chipped or dirty, throw it away and open a new one.',
-        tip: 'On the Home screen, tap "Replace lenses" when you open a new pair so the countdown starts again.',
+        title: 'Inspect it',
+        body: 'Torn, chipped or dirty: bin it and open another.',
+        tip: 'Tap "Replace lenses" on Home so the countdown restarts.',
       },
     ],
   },
+
   {
     id: 'putting-in',
     section: 'routine',
     title: 'Putting lenses in',
-    summary: '7 steps, same eye first every time',
+    summary: '6 steps, same eye first every time',
     steps: [
       {
         title: 'Wash and dry your hands',
-        body: 'Use soap and water, rinse well, and dry with a lint-free towel. Any lotion or oil on your fingers ends up on the lens.',
-        tip: 'Keep nails short and smooth so they cannot scratch the lens or your eye.',
+        body: 'Every time, no exceptions.',
+        tip: 'Short, smooth nails avoid scratching the lens or your eye.',
       },
       {
         title: 'Check the lens',
-        body: 'Rinse the lens with fresh solution and look at it on your fingertip. It should be clean, round and undamaged.',
-        tip: 'Never wear a torn or chipped lens. Open a new one instead.',
+        body: 'Rinse it with solution and look at it on your fingertip. Torn, chipped or dirty: throw it away.',
       },
       {
-        title: 'Make sure it is not inside out',
-        body: 'Look at the lens from the side. A correct lens is a smooth bowl with edges pointing up. If the edges flare outward like a lip, flip it.',
-        tip: 'Taco test: gently pinch the lens. If the edges curl inward, it is the right way round.',
+        title: 'Check it isn’t inside out',
+        body: 'From the side it should look like a bowl. If the edges flare out like a lip, flip it.',
         art: 'insideOut',
       },
       {
         title: 'Hold your eye open',
-        body: 'Use the middle finger of the same hand to pull down your lower lid. Use the other hand to hold your upper lid against the brow bone.',
+        body: 'Pull the lower lid down with your middle finger. Hold the upper lid up with your other hand.',
       },
       {
-        title: 'Place the lens',
-        body: 'Look straight ahead or slightly up and gently place the lens on your eye. It does not need to be pressed.',
-        tip: 'If it feels sharp or scratchy, take it out, rinse it with solution and try again.',
+        title: 'Place it and blink',
+        body: 'Look up, set the lens on your eye, slowly let go, then blink a few times.',
+        tip: 'Feels sharp or scratchy? Take it out, rinse it, try again.',
       },
       {
-        title: 'Release and blink',
-        body: 'Slowly let go of your lids, look down, then blink a few times. The lens will center itself.',
-      },
-      {
-        title: 'Repeat with the other eye',
-        body: 'Do the second eye the same way. Always start with the same eye so the left and right lenses never get mixed up.',
-        tip: 'Your left and right prescriptions are different. Lens Log keeps them separate for you.',
+        title: 'Do the other eye',
+        body: 'Always start with the same eye so left and right never get mixed up.',
       },
     ],
   },
@@ -156,34 +173,30 @@ export const TOPICS = [
     id: 'taking-out',
     section: 'routine',
     title: 'Taking lenses out',
-    summary: 'Pinch method and stuck lenses',
+    summary: 'Look up, slide down, pinch',
     steps: [
       {
         title: 'Wash and dry your hands',
-        body: 'Same as putting them in: soap, water, and a lint-free towel.',
+        body: 'Same as putting them in.',
       },
       {
-        title: 'Look up and hold your lid',
-        body: 'Look up and use the middle finger of one hand to pull your lower lid down.',
-      },
-      {
-        title: 'Slide the lens down',
-        body: 'With the tip of your index finger, gently slide the lens down onto the white part of your eye.',
+        title: 'Look up and slide the lens down',
+        body: 'Pull the lower lid down, then slide the lens onto the white of your eye with your index finger.',
         art: 'removePinch',
       },
       {
         title: 'Pinch it off',
-        body: 'Gently pinch the lens between your thumb and index finger and lift it off. Use the pads of your fingers, not your nails.',
+        body: 'Use the pads of your thumb and index finger, not your nails.',
       },
       {
-        title: 'Store it or throw it away',
-        body: 'Daily lenses go in the bin. Other lenses go straight into a clean case with fresh solution, unless they have reached their replacement date.',
-        tip: 'On the Home screen, tap "Take lenses out" so your wear time is logged.',
+        title: 'Store it or bin it',
+        body: 'Daily lenses: bin. Others: into a clean case with fresh solution, unless they’re due for replacement.',
+        tip: 'Tap "Take lenses out" in Lens Log so your wear time is logged.',
       },
       {
-        title: 'If a lens feels stuck',
-        body: 'It is usually just dry. Blink a few times or use rewetting drops made for contact lenses, wait a few minutes, then try again.',
-        tip: 'If you cannot find the lens or your eye hurts, see the Red flags guide and contact your eye doctor.',
+        title: 'Stuck lens?',
+        body: 'It’s usually dry. Blink, use lens-safe rewetting drops, wait a few minutes, try again.',
+        tip: 'Can’t find it, or it hurts: see Red flags.',
       },
     ],
   },
@@ -195,64 +208,66 @@ export const TOPICS = [
     steps: [
       {
         title: 'Rub and rinse',
-        body: 'Put the lens in your palm, add a few drops of solution and rub it gently with a fingertip on both sides. Then rinse it with more solution.',
-        tip: 'Follow the instructions on your solution bottle: some tell you exactly how long to rub and soak.',
+        body: 'Lens in your palm, a few drops of solution, rub both sides gently. Rinse with more solution.',
+        tip: 'Follow the rub and soak times on your solution’s label.',
       },
       {
         title: 'Fresh solution every time',
-        body: 'Empty the case and fill it with new solution each time you store your lenses. Never top up old solution.',
+        body: 'Empty the case and refill it. Never top up old solution.',
       },
       {
-        title: 'Only use contact lens solution',
-        body: 'Never rinse or store lenses in tap water, bottled water, saline you made yourself, or saliva. These can cause serious eye infections.',
+        title: 'Solution only',
+        body: 'No tap water, bottled water, homemade saline or saliva — ever.',
       },
       {
         title: 'Clean the case',
-        body: 'After putting your lenses in, empty the case, rinse it with solution (not water), wipe it with a clean tissue, and leave it upside down with the caps off to air-dry.',
+        body: 'After lenses go in: empty it, rinse with solution, wipe, and air-dry upside down with the caps off.',
         art: 'caseDry',
       },
       {
         title: 'Replace the case',
-        body: 'Get a new case at least every 3 months, or sooner if it is cracked or dirty. Track it under Supplies and Lens Log will remind you.',
+        body: 'At least every 3 months, or sooner if it’s cracked or dirty. Track it under Supplies.',
       },
       {
         title: 'Look after the bottle',
-        body: 'Keep the tip from touching anything, close it after use, and throw it away once it has been open longer than the label says.',
-        tip: 'Using a hydrogen peroxide system? Only use the case it came with, and never put the solution in your eye before it has finished neutralizing.',
+        body: 'Don’t let the tip touch anything. Close it after use. Bin it once it’s been open longer than the label says.',
+        tip: 'Hydrogen peroxide solution: use only its own case, and never put it in your eye before it has finished neutralizing.',
       },
     ],
   },
+
+  // ---- Safety --------------------------------------------------------------
   {
     id: 'sleep',
     section: 'safety',
     title: 'Sleeping and napping',
-    summary: 'Lenses out before any sleep, even a nap',
+    summary: 'Lenses out before any sleep',
     steps: [
       {
-        title: 'Take them out before any sleep',
-        body: 'That includes short naps, dozing on the couch, and sleeping on a bus or plane. Only sleep in lenses if your eye doctor has prescribed lenses for overnight wear and told you it is safe.',
-        tip: 'Tap "Take lenses out" in Lens Log before bed. If a session is still running long past your limit, the app asks whether you slept in them.',
+        title: 'Out before any sleep',
+        body: 'Including naps, the couch, buses and flights. Only exception: lenses your eye doctor prescribed for overnight wear.',
+        tip: 'Lens Log asks if you slept in them when a session runs far past your limit.',
       },
       {
-        title: 'Why it matters',
-        body: 'With your eyes closed, less oxygen reaches the surface of your eye and fewer tears wash under the lens. Germs can stay trapped there. Sleeping in lenses makes a serious eye infection several times more likely, even if you have done it before without problems.',
+        title: 'Why',
+        body: 'Closed eyes get less oxygen and germs get trapped under the lens. Sleeping in lenses makes a serious infection several times more likely.',
       },
       {
         title: 'Plan for long trips',
-        body: 'If you might fall asleep on a flight, long ride or movie, take your lenses out first and wear glasses. Carry your glasses, a case and solution, or a spare pair of daily lenses.',
+        body: 'Might fall asleep? Wear glasses. Carry glasses, a case and solution, or spare dailies.',
       },
       {
-        title: 'If you fell asleep in them',
-        body: 'Do not pull them out right away if they feel stuck. Blink a few times and use rewetting drops made for contact lenses until the lenses move freely, then take them out.',
+        title: 'Fell asleep in them?',
+        body: 'Don’t pull them out dry. Use rewetting drops and blink until they move, then remove.',
       },
       {
-        title: 'Give your eyes a break',
-        body: 'Wear glasses for the rest of the day. Throw daily lenses away. Clean and disinfect other lenses before wearing them again, or start a fresh pair.',
+        title: 'Rest your eyes',
+        body: 'Glasses for the rest of the day. Bin dailies; clean and disinfect others before wearing again.',
       },
       {
-        title: 'Watch for warning signs',
-        body: 'Over the next day or two, look out for redness, pain, blurry vision, light sensitivity or discharge. If you notice any of them, keep your lenses out and contact your eye doctor.',
-        tip: 'See the Red flags guide for what to do.',
+        title: 'Watch for 2 days',
+        body: 'Redness, pain, blur, light sensitivity or discharge: keep lenses out and call your eye doctor.',
+        tip: 'See Red flags.',
       },
     ],
   },
@@ -260,52 +275,40 @@ export const TOPICS = [
     id: 'never',
     section: 'safety',
     title: 'Never do this',
-    summary: 'Sleeping, napping, tap water, sharing',
+    summary: 'Sleep, water, sharing, overwearing',
     steps: [
+      { title: 'Don’t sleep in them', body: 'Not even a short nap.' },
       {
-        title: 'Never sleep or nap in your lenses',
-        body: 'Sleeping in lenses greatly raises the risk of eye infection, even for a short nap. Take them out first, unless your eye doctor has prescribed lenses for overnight wear.',
+        title: 'Keep water away',
+        body: 'Take them out to shower, swim or use a hot tub. If water gets in: bin dailies, disinfect others.',
       },
-      {
-        title: 'Keep lenses away from water',
-        body: 'Take them out before showering, swimming or using a hot tub. If water does get in, throw daily lenses away and disinfect other lenses before wearing them again.',
-      },
-      {
-        title: 'Do not stretch your lenses',
-        body: 'Replace them on schedule and stay within your daily wear limit. Lenses worn too long let less oxygen reach your eye.',
-      },
-      {
-        title: 'Never share lenses',
-        body: 'Not even decorative ones. Lenses are fitted to your eyes, and sharing spreads infections.',
-      },
-      {
-        title: 'Do not wear lenses on a sore eye',
-        body: 'If your eye is red, painful or your vision is blurry, take the lenses out and check the Red flags guide.',
-      },
+      { title: 'Don’t overwear', body: 'Replace on schedule and stay under your daily limit.' },
+      { title: 'Don’t share', body: 'Not even decorative lenses.' },
+      { title: 'Don’t wear on a sore eye', body: 'Red, painful or blurry: lenses out. See Red flags.' },
     ],
   },
   {
     id: 'inside-out',
     section: 'safety',
     title: 'Inside-out check',
-    summary: 'The taco test and edge shape',
+    summary: 'Edge shape and taco test',
     steps: [
       {
         title: 'Look at the edge',
-        body: 'Balance the lens on your fingertip and look at it from the side. A correct lens is a smooth bowl with the edges pointing up. If the edges flare outward like a lip, it is inside out.',
+        body: 'From the side: a smooth bowl is right. Edges flaring out like a lip means inside out.',
         art: 'insideOut',
       },
       {
-        title: 'Try the taco test',
-        body: 'Gently pinch the lens between your thumb and finger. If the edges curl inward like a taco, it is the right way round. If they flop outward, flip it.',
+        title: 'Taco test',
+        body: 'Pinch it gently. Edges curl in like a taco: right way. Edges flop out: flip it.',
       },
       {
-        title: 'Look for markings',
-        body: 'Some lenses have tiny numbers or letters printed near the edge. If they read correctly when you look from outside the lens, it is the right way round.',
+        title: 'Markings',
+        body: 'Some lenses have tiny numbers near the edge. Readable from outside means it’s the right way.',
       },
       {
-        title: 'If it feels wrong in your eye',
-        body: 'An inside-out lens usually feels uncomfortable or moves around. Take it out, rinse it with solution, flip it and try again.',
+        title: 'Feels wrong in your eye?',
+        body: 'Inside-out lenses feel uncomfortable or move around. Take it out, rinse, flip, retry.',
       },
     ],
   },
@@ -315,25 +318,129 @@ export const TOPICS = [
     title: 'Makeup and lenses',
     summary: 'Lenses in first, out first',
     steps: [
+      { title: 'Lenses in first', body: 'Then makeup.' },
+      { title: 'Eye-friendly products', body: 'No glitter or loose powder near the eyes. Keep eyeliner off the inner rim.' },
+      { title: 'Sprays with eyes closed', body: 'Hairspray, setting spray, perfume.' },
+      { title: 'Lenses out first', body: 'Then remove makeup.' },
+      { title: 'Replace eye makeup', body: 'Mascara and liquid liner about every 3 months. Never share.' },
+    ],
+  },
+
+  // ---- Good to know --------------------------------------------------------
+  {
+    id: 'storing',
+    section: { daily: null, default: 'know' }, // daily lenses are never stored
+    title: 'Storing unworn lenses',
+    summary: 'Taking a break? How long they can stay in the case',
+    steps: [
       {
-        title: 'Lenses in first',
-        body: 'Put your lenses in before applying makeup, so nothing from your fingers ends up on the lens.',
+        title: 'The clock keeps running',
+        body: 'A 2-week or monthly lens expires that many days after opening, worn or not. Days in the case still count.',
       },
       {
-        title: 'Choose eye-friendly products',
-        body: 'Avoid glitter and loose powder near your eyes, and keep eyeliner off the inner rim of your eyelids.',
+        title: 'Up to a week: fine',
+        body: 'Leave them closed in the case in fresh solution. Before wearing, rub, rinse and use fresh solution as usual.',
       },
       {
-        title: 'Sprays with eyes closed',
-        body: 'Close your eyes when using hairspray, setting spray or perfume, or put your lenses in afterwards.',
+        title: 'Longer: check your solution',
+        body: 'Each solution has a maximum storage time on its label, often between 7 and 30 days. Past that, replace the solution and disinfect again before wearing.',
+        tip: 'Not sure? Refresh the solution at least once a week.',
       },
       {
-        title: 'Lenses out first',
-        body: 'Take your lenses out before removing makeup, so remover does not get on them.',
+        title: 'Hydrogen peroxide systems',
+        body: 'Lenses can only sit in the neutralized solution for a limited time. Follow your system’s label exactly.',
       },
       {
-        title: 'Keep eye makeup fresh',
-        body: 'Replace mascara and liquid liner about every 3 months, and never share eye makeup.',
+        title: 'Long break? Start fresh',
+        body: 'Away for weeks, or past the replacement date: bin the open pair and open a new pack when you’re back.',
+        tip: 'Unopened blister packs keep until the expiry date on the box.',
+      },
+      {
+        title: 'Always before wearing again',
+        body: 'Check the lens isn’t dried out, torn or cloudy. If in doubt, throw it out.',
+      },
+    ],
+  },
+  {
+    id: 'cosmetic',
+    section: 'know',
+    when: cosmetic,
+    title: 'Colour and cosmetic lenses',
+    summary: 'They expire, and need the same care',
+    steps: [
+      {
+        title: 'They expire too',
+        body: 'Every lens has a replacement schedule — daily, monthly, 3-month or yearly — printed on the box. Replace on time, even if it still looks fine.',
+        tip: 'Unopened packs have their own expiry date on the box.',
+      },
+      {
+        title: 'Same rules as any lens',
+        body: 'Clean hands, fresh solution, no water, no sleeping in them. No correction doesn’t mean less risk.',
+      },
+      {
+        title: 'Get them fitted',
+        body: 'Lenses must fit the shape of your eye, even with zero power. In many countries they’re prescription-only.',
+      },
+      {
+        title: 'Buy from a real supplier',
+        body: 'Avoid costume shops, market stalls and unknown online sellers. Unregulated lenses are linked to serious eye injuries.',
+      },
+      {
+        title: 'Vision can change a little',
+        body: 'The coloured part can dim vision in low light or at the edges. Take care driving at night.',
+      },
+      {
+        title: 'Never share',
+        body: 'Not even for one evening. Lenses spread infections between eyes and people.',
+      },
+    ],
+  },
+  {
+    id: 'common',
+    section: 'know',
+    title: 'Common knowledge',
+    summary: 'Quick facts every wearer should know',
+    steps: [
+      {
+        title: 'A lens can’t get lost behind your eye',
+        body: 'A membrane covers the eye and stops it. It may slide under a lid; look the other way and it will come back.',
+      },
+      {
+        title: 'Dropped a lens?',
+        body: 'Daily: bin it. Others: rinse and disinfect it in fresh solution before wearing.',
+      },
+      {
+        title: 'Only lens-safe eye drops',
+        body: 'Use drops labelled for contact lenses. For any other drops, take lenses out first and wait as the label says.',
+      },
+      {
+        title: 'Lenses and glasses prescriptions differ',
+        body: 'Your glasses prescription can’t be used to buy lenses. Lenses need their own fitting.',
+        when: corrective,
+      },
+      {
+        title: 'Check-ups',
+        body: 'See your eye doctor about once a year. Lens prescriptions usually expire after a year or two.',
+      },
+      {
+        title: 'Keep glasses as backup',
+        body: 'For sore eyes, illness, long trips, or when you run out of lenses.',
+      },
+      {
+        title: 'Skip lenses when sick',
+        body: 'With a cold, eye infection or pink eye, wear glasses until it clears. Start a fresh pair afterwards.',
+      },
+      {
+        title: 'Screens dry your eyes',
+        body: 'You blink less when focused. Every 20 minutes, look 20 feet away for 20 seconds, and blink fully.',
+      },
+      {
+        title: 'Hands first, products after',
+        body: 'Handle lenses before hand cream, sunscreen or anything oily. It smears onto the lens.',
+      },
+      {
+        title: 'Dry air and smoke',
+        body: 'Air conditioning, heaters, wind and smoke dry lenses out. Rewetting drops help.',
       },
     ],
   },

@@ -20,6 +20,9 @@ export const IDS = {
   test: 9001,
 };
 
+/** Replacement reminders get ids from here up, 4 per lens set (see reminders.js). */
+export const REPLACEMENT_ID_BASE = 10000;
+
 /** Buttons shown on notifications. */
 export const ACTIONS = { wear: 'WEAR', replace: 'REPLACE' };
 export const ACTION_IDS = { takeOut: 'take-out', replace: 'replace' };
@@ -73,9 +76,9 @@ async function ensureSetup() {
 
 /**
  * Schedules (or replaces) one notification at a fixed time. Times in the past are ignored.
- * @param {{id:number, at:Date|number, title:string, body:string, actionTypeId?:string}} n
+ * @param {{id:number, at:Date|number, title:string, body:string, actionTypeId?:string, extra?:object}} n
  */
-export async function schedule({ id, at, title, body, actionTypeId }) {
+export async function schedule({ id, at, title, body, actionTypeId, extra }) {
   if (!isNative) return;
   const when = new Date(at);
   if (when.getTime() <= Date.now()) return;
@@ -95,6 +98,7 @@ export async function schedule({ id, at, title, body, actionTypeId }) {
         channelId: CHANNEL_ID,
         smallIcon: 'ic_stat_lens',
         actionTypeId,
+        extra,
         isExactNotification: exact,
         schedule: { at: when, allowWhileIdle: true },
       },
@@ -105,6 +109,14 @@ export async function schedule({ id, at, title, body, actionTypeId }) {
 export async function cancel(...ids) {
   if (!isNative || ids.length === 0) return;
   await LocalNotifications.cancel({ notifications: ids.map((id) => ({ id })) });
+}
+
+/** Cancels every scheduled notification with an id in [min, max). */
+export async function cancelRange(min, max) {
+  if (!isNative) return;
+  const { notifications } = await LocalNotifications.getPending();
+  const hits = notifications.filter((n) => n.id >= min && n.id < max);
+  if (hits.length) await LocalNotifications.cancel({ notifications: hits.map((n) => ({ id: n.id })) });
 }
 
 /** Cancels every scheduled reminder (used by "Reset all data"). */

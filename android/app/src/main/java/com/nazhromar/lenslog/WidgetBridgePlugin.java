@@ -33,6 +33,7 @@ public class WidgetBridgePlugin extends Plugin {
         for (String key : INTS) prefs.putInt(key, number(call, key, 0).intValue());
         for (String key : BOOLS) prefs.putBoolean(key, call.getBoolean(key, false));
         prefs.putString("eyeLabel", call.getString("eyeLabel", ""));
+        prefs.putString("lensName", call.getString("lensName", ""));
         prefs.apply();
 
         WidgetData.updateAll(getContext());

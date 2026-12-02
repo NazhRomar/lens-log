@@ -19,6 +19,31 @@ function supplyDue(supply) {
 }
 
 /**
+ * Which lens set the widgets show and put in: the one chosen in Settings, or
+ * (Follow the app) the lens being worn, otherwise the one selected on Home.
+ */
+export function resolveWidgetLens(settings, lenses, activeSession) {
+  const byId = (id) => lenses.find((l) => l.id === id);
+  return (
+    byId(settings?.widgetLensId) ??
+    (activeSession ? byId(activeSession.lensId) : null) ??
+    byId(settings?.activeLensId) ??
+    lenses[0] ??
+    null
+  );
+}
+
+/** The lens id the widget's Put in button should log. */
+export async function widgetLensId() {
+  const [settings, lenses, active] = await Promise.all([
+    db.settings.get('settings'),
+    db.lenses.orderBy('order').toArray(),
+    db.sessions.filter((s) => s.endedAt == null).first(),
+  ]);
+  return resolveWidgetLens(settings, lenses, active)?.id ?? null;
+}
+
+/**
  * Sends the home-screen widgets what they need. They get dates and numbers,
  * not finished text, so they can recount days after midnight and run a live
  * wear clock without the app open.
@@ -29,15 +54,19 @@ export async function syncWidget() {
     const now = Date.now();
     const today = startOfDay(now).getTime();
     const settings = await db.settings.get('settings');
-    const open = await db.cycles.filter((c) => c.closedAt == null).toArray();
+    const lenses = await db.lenses.orderBy('order').toArray();
     const active = await db.sessions.filter((s) => s.endedAt == null).first();
+    const lens = resolveWidgetLens(settings, lenses, active);
+    const open = await db.cycles.filter((c) => c.closedAt == null && c.lensId === lens?.id).toArray();
     const ended = await db.sessions
       .where('startedAt')
       .above(today - 24 * 60 * 60 * 1000)
       .filter((s) => s.endedAt != null)
       .toArray();
     const supplies = Object.fromEntries((await db.supplies.toArray()).map((s) => [s.id, s]));
-    const stock = Object.fromEntries((await db.stock.toArray()).map((s) => [s.eye, s]));
+    const stock = Object.fromEntries(
+      (await db.lensStock.where('lensId').equals(lens?.id ?? -1).toArray()).map((s) => [s.eye, s]),
+    );
     const left = open.find((c) => c.eye === 'left');
     const right = open.find((c) => c.eye === 'right');
 
@@ -54,7 +83,7 @@ export async function syncWidget() {
       if (shown) eyeLabel = EYE_LABEL[shown.eye];
     }
 
-    const days = settings?.replacementDays ?? 14;
+    const days = lens?.replacementDays ?? 14;
     const stockLeft = stock.left?.count ?? 0;
     const stockRight = stock.right?.count ?? 0;
 
@@ -62,7 +91,9 @@ export async function syncWidget() {
       replaceBy: shown ? startOfDay(cycleStatus(shown, now).replaceBy).getTime() : NONE,
       totalDays: shown ? shown.replacementDays : days,
       eyeLabel,
-      daily: settings?.lensType === 'daily',
+      // Only named when there are several lens sets; otherwise the widgets look as before.
+      lensName: lenses.length > 1 && lens ? lens.name : '',
+      daily: lens?.lensType === 'daily',
       wearingSince: active ? active.startedAt : NONE,
       // Earlier today = before the running session starts, so the widget's
       // live clock (earlier + running) can never count the same time twice.

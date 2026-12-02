@@ -9,6 +9,7 @@ const BADGE = {
   late: ['Late', 'bg-danger-soft text-danger'],
   damaged: ['Torn', 'bg-warn-soft text-warn'],
   lost: ['Lost', 'bg-bg text-muted'],
+  removed: ['Removed', 'bg-bg text-muted'],
 };
 
 const EYE = { left: 'L', right: 'R', both: 'L+R' };
@@ -28,8 +29,11 @@ function detail(o, total) {
 
 export default function PastLenses() {
   const closed = useLiveQuery(() => db.cycles.filter((c) => c.closedAt != null).toArray(), []);
-  if (closed === undefined) return null;
+  const lenses = useLiveQuery(() => db.lenses.toArray(), []);
+  if (closed === undefined || lenses === undefined) return null;
   const entries = groupClosedCycles(closed);
+  // With several lens sets, each row says which one it was.
+  const names = lenses.length > 1 ? Object.fromEntries(lenses.map((l) => [l.id, l.name])) : null;
 
   return (
     <section aria-labelledby="past-h" className="flex flex-col gap-2">
@@ -56,7 +60,10 @@ export default function PastLenses() {
                   {EYE[c.eye]}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-[15px] font-semibold">{dateRange(c.openedAt, c.closedAt)}</span>
+                  <span className="text-[15px] font-semibold">
+                    {names && <span className="text-accent">{names[c.lensId] ?? 'Removed lens'} · </span>}
+                    {dateRange(c.openedAt, c.closedAt)}
+                  </span>
                   <span className="text-[13px] text-muted">{detail(o, c.replacementDays)}</span>
                 </span>
                 <span className={`flex-none rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>{label}</span>

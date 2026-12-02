@@ -116,7 +116,7 @@ function EyeFields({ eye, label, values, onChange }) {
   );
 }
 
-export default function PrescriptionCard({ prescriptions, brand, lensLabel }) {
+export default function PrescriptionCard({ lensId, prescriptions, brand, lensLabel }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(null);
   const { left, right } = prescriptions;
@@ -129,7 +129,7 @@ export default function PrescriptionCard({ prescriptions, brand, lensLabel }) {
 
   async function save(e) {
     e.preventDefault();
-    await savePrescriptions({ left: fromForm(form.left), right: fromForm(form.right), brand: form.brand });
+    await savePrescriptions({ lensId, left: fromForm(form.left), right: fromForm(form.right), brand: form.brand });
     setEditing(false);
   }
 

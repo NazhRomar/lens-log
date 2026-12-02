@@ -46,6 +46,7 @@ export function cycleOutcome(cycle) {
   let outcome = 'onTime';
   if (cycle.closeReason === 'damaged') outcome = 'damaged';
   else if (cycle.closeReason === 'lost') outcome = 'lost';
+  else if (cycle.closeReason === 'removed') outcome = 'removed'; // its lens set was deleted
   else if (daysLate > 0) outcome = 'late';
   return { outcome, daysUsed: Math.max(1, daysUsed), daysLate: Math.max(0, daysLate) };
 }
@@ -64,6 +65,7 @@ export function groupClosedCycles(cycles) {
         g.eye !== c.eye &&
         Math.abs(g.closedAt - c.closedAt) < 60_000 &&
         g.closeReason === c.closeReason &&
+        g.lensId === c.lensId &&
         sameSchedule(g, c),
     );
     if (pair) pair.eye = 'both';

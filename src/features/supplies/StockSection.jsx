@@ -5,7 +5,7 @@ import { formatPower, isLowStock, stockDuration } from '../../domain/supplies';
 const BTN =
   'flex size-11 cursor-pointer items-center justify-center rounded-xl border border-line bg-bg text-fg disabled:cursor-not-allowed disabled:opacity-40';
 
-function EyeStock({ eye, label, row, prescription, replacementDays }) {
+function EyeStock({ lensId, eye, label, row, prescription, replacementDays }) {
   const count = row?.count ?? 0;
   const low = row && isLowStock(row, replacementDays);
   const note = count === 0 ? 'Out of stock' : low ? 'Low · reorder soon' : stockDuration(count, replacementDays);
@@ -25,7 +25,7 @@ function EyeStock({ eye, label, row, prescription, replacementDays }) {
           type="button"
           aria-label={`Remove one ${eye} lens`}
           disabled={count === 0}
-          onClick={() => setStock(eye, count - 1)}
+          onClick={() => setStock(lensId, eye, count - 1)}
           className={BTN}
         >
           <Minus aria-hidden="true" size={20} />
@@ -33,7 +33,7 @@ function EyeStock({ eye, label, row, prescription, replacementDays }) {
         <output aria-live="polite" className="text-[32px] font-bold tabular-nums">
           {count}
         </output>
-        <button type="button" aria-label={`Add one ${eye} lens`} onClick={() => setStock(eye, count + 1)} className={BTN}>
+        <button type="button" aria-label={`Add one ${eye} lens`} onClick={() => setStock(lensId, eye, count + 1)} className={BTN}>
           <Plus aria-hidden="true" size={20} />
         </button>
       </div>
@@ -42,7 +42,7 @@ function EyeStock({ eye, label, row, prescription, replacementDays }) {
   );
 }
 
-export default function StockSection({ stock, prescriptions, replacementDays }) {
+export default function StockSection({ stock, lensId, prescriptions, replacementDays }) {
   return (
     <section aria-labelledby="stock-h" className="flex flex-col gap-2">
       <h2 id="stock-h" className="m-0 text-[13px] font-semibold tracking-wide text-muted uppercase">
@@ -50,6 +50,7 @@ export default function StockSection({ stock, prescriptions, replacementDays }) 
       </h2>
       <div className="grid grid-cols-2 gap-3">
         <EyeStock
+          lensId={lensId}
           eye="left"
           label="Left"
           row={stock.left}
@@ -57,6 +58,7 @@ export default function StockSection({ stock, prescriptions, replacementDays }) 
           replacementDays={replacementDays}
         />
         <EyeStock
+          lensId={lensId}
           eye="right"
           label="Right"
           row={stock.right}

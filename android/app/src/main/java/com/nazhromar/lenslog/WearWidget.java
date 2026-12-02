@@ -23,7 +23,14 @@ public class WearWidget extends AppWidgetProvider {
         } else {
             // The start time also makes the live clock read right: under an hour
             // Android shows it as minutes:seconds ("02:25"), never hours.
-            v.setTextViewText(R.id.wear_status, d.wearing() ? "In since " + d.wearingSinceTime() : "Not wearing");
+            // With several lens sets, name the lens: which one is in, or which one Put in will log.
+            String status;
+            if (d.wearing()) {
+                status = (d.lensName.isEmpty() ? "In" : d.lensName) + " since " + d.wearingSinceTime();
+            } else {
+                status = d.lensName.isEmpty() ? "Not wearing" : "Not wearing · " + d.lensName;
+            }
+            v.setTextViewText(R.id.wear_status, status);
             v.setTextColor(R.id.wear_status, d.color(d.wearing() ? R.color.widget_ok : R.color.widget_muted));
         }
 

@@ -40,6 +40,8 @@ final class WidgetData {
     final long replaceBy, wearingSince, wornEarlierMs, wornDay, caseDue, solutionDue;
     final int totalDays, maxHours, stockLeft, stockRight;
     final String eyeLabel;
+    /** Nickname of the lens set shown ("Hazel"); empty when there's only one. */
+    final String lensName;
 
     WidgetData(Context context) {
         this.context = context;
@@ -59,6 +61,7 @@ final class WidgetData {
         lowLeft = p.getBoolean("lowLeft", false);
         lowRight = p.getBoolean("lowRight", false);
         eyeLabel = p.getString("eyeLabel", "");
+        lensName = p.getString("lensName", "");
     }
 
     // ---- countdown ------------------------------------------------------
@@ -85,6 +88,7 @@ final class WidgetData {
         if (daily) return "Daily lenses";
         if (replaceBy < 0) return "No lenses tracked";
         long d = daysLeft();
+        if (d >= 100) return d + " days"; // "365 days left" doesn't fit a 2x1 widget
         if (d > 1) return d + " days left";
         if (d == 1) return "1 day left";
         if (d == 0) return "Replace today";
@@ -98,8 +102,13 @@ final class WidgetData {
         return (int) Math.max(0, Math.min(100, Math.round(used * 100.0 / totalDays)));
     }
 
+    /** "Thu, Nov 12", with the year when it isn't this year (yearly lenses). */
     String replaceDate() {
-        return new SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(new Date(replaceBy));
+        Calendar due = Calendar.getInstance();
+        due.setTimeInMillis(replaceBy);
+        boolean thisYear = due.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR);
+        String pattern = thisYear ? "EEE, MMM d" : "MMM d, yyyy";
+        return new SimpleDateFormat(pattern, Locale.getDefault()).format(new Date(replaceBy));
     }
 
     /** Fills a ring (layout widget_ring_core) with the countdown. */

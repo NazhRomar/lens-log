@@ -1,8 +1,8 @@
-import { format } from 'date-fns';
+import { format, isSameYear } from 'date-fns';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import ProgressRing from '../../components/ui/ProgressRing';
-import { LENS_TYPES } from '../../db/db';
+import { lensTypeLabel } from '../../db/db';
 import { cycleStatus, sameSchedule } from '../../domain/cycles';
 
 const STATE = {
@@ -66,7 +66,7 @@ function EyeCard({ label, cycle, now }) {
         <span className="text-fg-soft">
           Day {s.day} of {s.total}
         </span>
-        <span className="text-muted">New lens {format(s.replaceBy, 'MMM d')}</span>
+        <span className="text-muted">New lens {format(s.replaceBy, isSameYear(s.replaceBy, now) ? 'MMM d' : 'MMM d, yyyy')}</span>
       </span>
     </Card>
   );
@@ -89,21 +89,22 @@ function BothCard({ cycle, now }) {
           Day {s.day} of {s.total}
         </span>
         <span className="text-sm text-muted">
-          {s.daysLeft < 0 ? 'Was due' : 'New pair on'} {format(s.replaceBy, 'EEE, MMM d')}
+          {s.daysLeft < 0 ? 'Was due' : 'New pair on'} {format(s.replaceBy, isSameYear(s.replaceBy, now) ? 'EEE, MMM d' : 'EEE, MMM d, yyyy')}
         </span>
       </div>
     </Card>
   );
 }
 
-export default function ReplacementSection({ cycles, settings, now, onReplace }) {
+/** `settings` is the lens set shown (it carries lensType, eyesLinked, ...). `title` names it when there are several. */
+export default function ReplacementSection({ cycles, settings, title, now, onReplace }) {
   const { left, right } = cycles;
-  const typeLabel = LENS_TYPES[settings.lensType]?.label ?? `${settings.replacementDays}-day`;
+  const typeLabel = lensTypeLabel(settings);
 
   if (!left && !right) {
     return (
       <Card className="flex flex-col gap-3">
-        <h2 className="m-0 text-[15px] font-semibold">Track your lenses</h2>
+        <h2 className="m-0 text-[15px] font-semibold">{title ? `Track ${title}` : 'Track your lenses'}</h2>
         <p className="m-0 text-sm leading-relaxed text-muted">
           Log when you open a new pack and Lens Log counts down to your next pair ({typeLabel.toLowerCase()} lenses).
         </p>
@@ -118,7 +119,7 @@ export default function ReplacementSection({ cycles, settings, now, onReplace })
     <section aria-labelledby="replace-h" className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between">
         <h2 id="replace-h" className="m-0 text-[15px] font-semibold">
-          Replace in
+          {title ? `${title} · replace in` : 'Replace in'}
         </h2>
         <span className="text-[13px] text-muted">{typeLabel} lenses</span>
       </div>

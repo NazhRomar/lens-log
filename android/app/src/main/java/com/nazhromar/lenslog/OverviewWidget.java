@@ -22,11 +22,14 @@ public class OverviewWidget extends AppWidgetProvider {
         String title;
         if (!d.hasCountdown() || d.daysLeft() <= 0) {
             title = d.countdownTitle();
+        } else if (!d.lensName.isEmpty()) {
+            title = d.lensName + " · " + d.replaceDate();
         } else if (d.eyeLabel.equals("Both eyes") || d.eyeLabel.isEmpty()) {
             title = "New pair on " + d.replaceDate();
         } else {
             title = d.eyeLabel + " · " + d.replaceDate();
         }
+        if (!d.lensName.isEmpty() && (!d.hasCountdown() || d.daysLeft() <= 0)) title = d.lensName + " · " + title;
         v.setTextViewText(R.id.ov_title, title);
         v.setTextColor(R.id.ov_title, d.stateColor(d.countdownState() == WidgetData.DANGER ? WidgetData.DANGER : WidgetData.NONE, R.color.widget_text));
 

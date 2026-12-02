@@ -14,7 +14,7 @@ function timeLabel(ms) {
  * Wear timer. Shows the total worn today against the daily limit, so taking
  * lenses out and putting them back in still counts toward the same limit.
  */
-export default function WearCard({ active, wornTodayMs, lastEndedAt, now, maxHours }) {
+export default function WearCard({ active, wornTodayMs, lastEndedAt, now, maxHours, lens, wornLensName, showLensName }) {
   if (active) {
     // `now` ticks every few seconds and can be slightly older than a session that just started.
     const sessionMs = Math.max(0, Math.max(now, Date.now()) - active.startedAt);
@@ -27,7 +27,7 @@ export default function WearCard({ active, wornTodayMs, lastEndedAt, now, maxHou
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-2 rounded-full bg-ok-soft px-2.5 py-1.5 text-[13px] font-semibold text-ok">
             <span className="size-2 rounded-full bg-ok" />
-            Wearing now
+            {wornLensName ? `Wearing ${wornLensName}` : 'Wearing now'}
           </span>
           <span className="text-[13px] text-muted">In at {timeLabel(active.startedAt)}</span>
         </div>
@@ -73,7 +73,7 @@ export default function WearCard({ active, wornTodayMs, lastEndedAt, now, maxHou
         <span className="text-[15px] text-muted">worn today</span>
       </div>
       <p className="m-0 text-sm leading-normal text-muted">Wash and dry your hands before putting your lenses in.</p>
-      <Button onClick={putIn}>Put lenses in</Button>
+      <Button onClick={() => putIn(lens?.id)}>{showLensName && lens ? `Put ${lens.name} in` : 'Put lenses in'}</Button>
     </Card>
   );
 }

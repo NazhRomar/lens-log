@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { App as CapApp } from '@capacitor/app';
-import { takeOut, toggleWear } from '../db/actions';
+import { selectLens, takeOut, toggleWear } from '../db/actions';
+import { widgetLensId } from './widget';
 import { db } from '../db/db';
 import { runBackHandlers } from './back';
 import { createLinkGate } from './linkGate';
@@ -19,7 +20,8 @@ const allowLink = createLinkGate(3000);
 async function toggleFromWidget() {
   const settings = await db.settings.get('settings');
   if (!settings?.onboarded) return false;
-  await toggleWear();
+  // Puts in the lens chosen for widgets (Settings → Home-screen widgets).
+  await toggleWear(await widgetLensId());
   return true;
 }
 
@@ -88,6 +90,9 @@ export default function NativeBridge() {
         await takeOut();
         navigate('/');
       } else if (actionId === ACTION_IDS.replace || notification?.actionTypeId === ACTIONS.replace) {
+        // Open the replace sheet for the lens set the reminder is about.
+        const lensId = notification?.extra?.lensId;
+        if (lensId) await selectLens(lensId);
         navigate('/?replace=1');
       } else {
         navigate('/');

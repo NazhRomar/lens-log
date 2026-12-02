@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import { resetAllData, updateLensSchedule } from '../../db/actions';
+import { resetAllData } from '../../db/actions';
+import { lensTypeLabel } from '../../db/db';
 import { syncReminders } from '../../platform/reminders';
 import { downloadBackup, importData } from '../../db/export';
-import { BedtimeField, EyesLinkedField, LensTypeField, MaxHoursField } from './fields';
+import { BedtimeField, MaxHoursField } from './fields';
+import { useLensSets } from '../../hooks/useLensData';
 import { updateSettings, useSettings } from '../../hooks/useSettings';
 import { isNative } from '../../platform/native';
-import { WIDGET_TYPES, pinWidget } from '../../platform/widget';
+import { WIDGET_TYPES, pinWidget, syncWidget } from '../../platform/widget';
 import {
   IDS,
   ensurePermission,
@@ -18,7 +20,45 @@ import {
   schedule,
 } from '../../platform/notifications';
 
-function WidgetsCard() {
+function MyLensesCard({ lenses }) {
+  return (
+    <Card aria-labelledby="lenses-h" className="flex flex-col gap-3">
+      <h2 id="lenses-h" className="m-0 text-[15px] font-semibold">
+        My lenses
+      </h2>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {lenses.map((l) => (
+          <li key={l.id} className="border-b border-line last:border-b-0">
+            <Link
+              to={`/settings/lens/${l.id}`}
+              className="flex min-h-11 items-center gap-3 py-2.5 text-fg no-underline"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[15px] font-semibold">{l.name}</span>
+                <span className="text-[13px] text-muted">
+                  {lensTypeLabel(l)} · {l.cosmetic ? 'colour only' : 'vision correction'}
+                </span>
+              </span>
+              <ChevronRight aria-hidden="true" size={18} className="text-muted" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link
+        to="/settings/lens/new"
+        className="flex min-h-12 items-center justify-center gap-2 rounded-[14px] border border-line bg-surface text-[15px] font-semibold text-accent no-underline"
+      >
+        <Plus aria-hidden="true" size={18} />
+        Add a lens
+      </Link>
+      <p className="m-0 text-xs leading-relaxed text-muted">
+        Each lens has its own countdown, spares and details. Your daily wear limit counts all of them.
+      </p>
+    </Card>
+  );
+}
+
+function WidgetsCard({ settings, lenses }) {
   const [status, setStatus] = useState('');
   if (!isNative) return null;
 
@@ -36,6 +76,31 @@ function WidgetsCard() {
       <h2 id="widgets-h" className="m-0 text-[15px] font-semibold">
         Home-screen widgets
       </h2>
+      {lenses.length > 1 && (
+        <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
+          <legend className="mb-1 p-0 text-sm font-semibold">Widgets show and put in</legend>
+          {[{ id: null, name: 'Follow the app', about: 'The lens you’re wearing, otherwise the one selected' }, ...lenses].map(
+            (l) => (
+              <label key={l.id ?? 'follow'} className="flex min-h-11 cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  name="widgetLens"
+                  checked={(settings.widgetLensId ?? null) === l.id}
+                  onChange={async () => {
+                    await updateSettings({ widgetLensId: l.id });
+                    await syncWidget();
+                  }}
+                  className="size-5 accent-[var(--accent)]"
+                />
+                <span className="flex flex-col">
+                  <span className="text-[15px]">{l.name}</span>
+                  {l.about && <span className="text-[13px] text-muted">{l.about}</span>}
+                </span>
+              </label>
+            ),
+          )}
+        </fieldset>
+      )}
       <ul className="m-0 flex list-none flex-col p-0">
         {WIDGET_TYPES.map((w) => (
           <li key={w.type} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
@@ -134,10 +199,11 @@ const THEMES = [
 
 export default function SettingsPage() {
   const settings = useSettings();
+  const sets = useLensSets();
   const fileRef = useRef(null);
   const [message, setMessage] = useState('');
 
-  if (!settings) return null;
+  if (!settings || !sets) return null;
 
   async function onImport(e) {
     const file = e.target.files?.[0];
@@ -161,18 +227,9 @@ export default function SettingsPage() {
         <h1 className="m-0 text-lg font-bold">Settings</h1>
       </header>
 
-      <Card aria-labelledby="lenses-h" className="flex flex-col gap-5">
-        <h2 id="lenses-h" className="m-0 text-[15px] font-semibold">
-          Lenses
-        </h2>
-        <LensTypeField
-          lensType={settings.lensType}
-          replacementDays={settings.replacementDays}
-          onChange={updateLensSchedule}
-        />
-        {settings.lensType !== 'daily' && (
-          <EyesLinkedField value={settings.eyesLinked} onChange={(v) => updateSettings({ eyesLinked: v })} />
-        )}
+      <MyLensesCard lenses={sets.lenses} />
+
+      <Card className="flex flex-col gap-3">
         <MaxHoursField value={settings.maxWearHours} onChange={(v) => updateSettings({ maxWearHours: v })} />
       </Card>
 
@@ -205,7 +262,7 @@ export default function SettingsPage() {
 
       <NotificationsCard settings={settings} />
 
-      <WidgetsCard />
+      <WidgetsCard settings={settings} lenses={sets.lenses} />
 
       <Card className="flex flex-col gap-3">
         <h2 className="m-0 text-[15px] font-semibold">Backup</h2>

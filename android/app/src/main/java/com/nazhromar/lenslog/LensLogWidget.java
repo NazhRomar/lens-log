@@ -23,7 +23,9 @@ public class LensLogWidget extends AppWidgetProvider {
         } else {
             wear = "Lenses out";
         }
-        String detail = d.eyeLabel.isEmpty() || d.daily ? wear : d.eyeLabel + " · " + wear;
+        // With several lens sets the nickname says more than "Both eyes".
+        String label = !d.lensName.isEmpty() ? d.lensName : (d.daily ? "" : d.eyeLabel);
+        String detail = label.isEmpty() ? wear : label + " · " + wear;
 
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_lens_log);
         v.setTextViewText(R.id.widget_title, d.countdownTitle());

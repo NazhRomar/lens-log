@@ -1,11 +1,11 @@
 /** Radio group styled as a segmented control. */
-export default function Segmented({ name, legend, options, value, onChange }) {
+export default function Segmented({ name, legend, options, value, onChange, columns }) {
   return (
     <fieldset className="m-0 border-0 p-0">
       <legend className="mb-2 p-0 text-sm font-semibold">{legend}</legend>
       <div
         className="grid gap-1 rounded-[14px] bg-bg p-1"
-        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}
       >
         {options.map((o) => (
           <label

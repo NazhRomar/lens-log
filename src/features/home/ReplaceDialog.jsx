@@ -22,7 +22,7 @@ const REASONS = [
  * Bottom sheet for starting new lenses.
  * `firstTime` hides the reason (there is no previous lens to close).
  */
-export default function ReplaceDialog({ open, onClose, firstTime, stock }) {
+export default function ReplaceDialog({ open, onClose, firstTime, stock, lens, showLensName }) {
   const ref = useRef(null);
   const [eyes, setEyes] = useState('both');
   const [reason, setReason] = useState('scheduled');
@@ -47,7 +47,12 @@ export default function ReplaceDialog({ open, onClose, firstTime, stock }) {
     e.preventDefault();
     setSaving(true);
     try {
-      await openLenses({ eyes: selected, openedAt: openedAtFromDate(date), reason: firstTime ? 'scheduled' : reason });
+      await openLenses({
+        lensId: lens.id,
+        eyes: selected,
+        openedAt: openedAtFromDate(date),
+        reason: firstTime ? 'scheduled' : reason,
+      });
       onClose();
     } finally {
       setSaving(false);
@@ -66,6 +71,7 @@ export default function ReplaceDialog({ open, onClose, firstTime, stock }) {
         <div className="flex items-center justify-between">
           <h2 id="replace-dialog-h" className="m-0 text-lg font-bold">
             {firstTime ? 'New pack opened' : 'Replace lenses'}
+            {showLensName && lens ? ` · ${lens.name}` : ''}
           </h2>
           <button
             type="button"

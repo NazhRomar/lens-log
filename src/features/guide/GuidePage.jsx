@@ -1,11 +1,12 @@
 import { Link } from 'react-router';
 import { ChevronRight, TriangleAlert } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
-import { useSettings } from '../../hooks/useSettings';
+import { useLensSets } from '../../hooks/useLensData';
 import { DISCLAIMER, guideSections } from './content';
 
 export default function GuidePage() {
-  const settings = useSettings();
+  // The guide adapts to the selected lens (its type, colour-only or not).
+  const settings = useLensSets()?.current;
   const sections = settings ? guideSections(settings) : [];
 
   return (
@@ -15,7 +16,7 @@ export default function GuidePage() {
         <Link to="/guide/putting-in" className="flex flex-col gap-2.5 rounded-[20px] bg-accent p-5 text-on-accent no-underline">
           <span className="text-xs font-semibold tracking-wider uppercase opacity-85">New to lenses?</span>
           <span className="text-lg font-bold">First-time walkthrough</span>
-          <span className="text-sm leading-relaxed opacity-90">Putting lenses in, step by step. About 5 minutes.</span>
+          <span className="text-sm leading-relaxed opacity-90">Putting lenses in, step by step.</span>
         </Link>
 
         <Link to="/guide/red-flags" className="flex items-center gap-3.5 rounded-2xl bg-danger-soft p-4 text-danger-strong no-underline">

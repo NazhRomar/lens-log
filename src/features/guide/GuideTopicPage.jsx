@@ -3,7 +3,8 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ChevronLeft, Info } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import { DISCLAIMER, getTopic } from './content';
+import { useLensSets } from '../../hooks/useLensData';
+import { DISCLAIMER, getTopic, topicSteps } from './content';
 import { ILLUSTRATIONS } from './illustrations';
 import { useBackHandler } from '../../platform/back';
 
@@ -15,6 +16,8 @@ export default function GuideTopicPage() {
 
 function Topic({ topicId }) {
   const topic = getTopic(topicId);
+  // The guide adapts to the selected lens (its type, colour-only or not).
+  const settings = useLensSets()?.current;
   const navigate = useNavigate();
   const [index, setIndex] = useState(0);
 
@@ -27,9 +30,10 @@ function Topic({ topicId }) {
   });
 
   if (!topic) return <Navigate to="/guide" replace />;
+  if (!settings) return null; // steps depend on settings (e.g. colour lenses)
 
-  const steps = topic.steps;
-  const step = steps[index];
+  const steps = topicSteps(topic, settings);
+  const step = steps[Math.min(index, steps.length - 1)];
   const last = index === steps.length - 1;
   const Art = step?.art ? ILLUSTRATIONS[step.art] : null;
 

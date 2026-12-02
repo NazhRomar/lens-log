@@ -6,7 +6,8 @@ Everything is stored on your phone. There is no account and no server.
 
 ## Features
 
-- **Replacement countdown** for each eye, or one countdown when both eyes share a schedule. Supports daily, 2-week, monthly and custom lenses.
+- **Several lenses**, each with a nickname (Regular, Hazel, Night out…): its own countdown, spares, prescription or colour-lens details, and reminders. Switch between them on Home. Colour lenses without correction are supported.
+- **Replacement countdown** for each eye, or one countdown when both eyes share a schedule. Supports daily, 2-week, monthly, 3-month, yearly and custom lenses.
 - **Wear timer** with your daily limit, and a prompt if it looks like you forgot to log taking them out (or slept in them).
 - **Reminders** that arrive even when the app is closed:
   - the evening before and the morning new lenses are due ("Start new lenses" button)

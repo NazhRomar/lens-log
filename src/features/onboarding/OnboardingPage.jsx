@@ -11,7 +11,8 @@ import { openedAtFromDate } from '../../domain/cycles';
 import { useBackHandler } from '../../platform/back';
 import { isNative } from '../../platform/native';
 import { ensurePermission } from '../../platform/notifications';
-import { EyesLinkedField, LensTypeField, MaxHoursField } from '../settings/fields';
+import { CosmeticField, EyesLinkedField, LensTypeField, MaxHoursField } from '../settings/fields';
+import LensNameField from '../lenses/LensNameField';
 
 const today = () => format(new Date(), 'yyyy-MM-dd');
 
@@ -35,6 +36,13 @@ export default function OnboardingPage() {
     lensType: DEFAULT_SETTINGS.lensType,
     replacementDays: DEFAULT_SETTINGS.replacementDays,
   });
+  const [cosmetic, setCosmetic] = useState(false);
+  const [name, setName] = useState('Regular');
+  // Until the user types a name, follow the purpose: Regular ↔ Colour.
+  const chooseCosmetic = (v) => {
+    setCosmetic(v);
+    if (name === 'Regular' || name === 'Colour') setName(v ? 'Colour' : 'Regular');
+  };
   const [eyesLinked, setEyesLinked] = useState(true);
   const [maxWearHours, setMaxWearHours] = useState(DEFAULT_SETTINGS.maxWearHours);
   const [current, setCurrent] = useState('today'); // 'today' | 'earlier' | 'none'
@@ -70,7 +78,8 @@ export default function OnboardingPage() {
       daily || current === 'none' ? null : current === 'today' ? Date.now() : openedAtFromDate(openedDate);
     navigate(path, { replace: true });
     await completeOnboarding({
-      settings: { ...lens, eyesLinked: daily ? true : eyesLinked, maxWearHours },
+      settings: { maxWearHours },
+      lens: { ...lens, name: name.trim() || 'Regular', cosmetic, eyesLinked: daily ? true : eyesLinked },
       openedAt,
       stock,
     });
@@ -103,7 +112,9 @@ export default function OnboardingPage() {
   switch (step) {
     case 'lens':
       body = (
-        <Step title="What lenses do you wear?" intro="This sets how long each lens lasts before you replace it.">
+        <Step title="What lenses do you wear?" intro="This sets how long each lens lasts. You can add more lenses later in Settings.">
+          <CosmeticField value={cosmetic} onChange={chooseCosmetic} />
+          <LensNameField value={name} onChange={setName} />
           <LensTypeField lensType={lens.lensType} replacementDays={lens.replacementDays} onChange={setLens} />
           {daily && (
             <p className="m-0 text-sm leading-relaxed text-muted">
@@ -116,7 +127,14 @@ export default function OnboardingPage() {
       break;
     case 'eyes':
       body = (
-        <Step title="Your two eyes" intro="Your left and right lenses have different prescriptions, so Lens Log tracks them separately.">
+        <Step
+          title="Your two eyes"
+          intro={
+            cosmetic
+              ? 'Lens Log tracks each eye’s lens, so one can be replaced early if it tears.'
+              : 'Your left and right lenses have different prescriptions, so Lens Log tracks them separately.'
+          }
+        >
           <EyesLinkedField value={eyesLinked} onChange={setEyesLinked} />
         </Step>
       );
@@ -229,10 +247,11 @@ export default function OnboardingPage() {
       body = (
         <Step title="You're all set" intro="Here's what Lens Log will track:">
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-[20px] border border-line bg-surface p-5 text-[15px]">
-            <dt className="text-muted">Lenses</dt>
+            <dt className="text-muted">Lens</dt>
             <dd className="m-0 font-semibold">
-              {LENS_TYPES[lens.lensType].label}
+              {name.trim() || "Regular"} · {LENS_TYPES[lens.lensType].label}
               {lens.lensType === 'custom' && ` (${lens.replacementDays} days)`}
+              {cosmetic && ' · colour only'}
             </dd>
             <dt className="text-muted">Wear limit</dt>
             <dd className="m-0 font-semibold">{maxWearHours} hours a day</dd>

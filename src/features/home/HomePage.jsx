@@ -7,13 +7,17 @@ import { isLikelyForgotten, wornToday } from '../../domain/wear';
 import {
   useActiveCycles,
   useActiveSession,
+  useAllActiveCycles,
+  useLensSets,
   useRecentSessions,
   useStock,
   useSupplies,
 } from '../../hooks/useLensData';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../hooks/useSettings';
+import LensSwitcher from '../lenses/LensSwitcher';
 import ForgottenSessionCard from './ForgottenSessionCard';
+import OtherLenses from './OtherLenses';
 import ReplaceDialog from './ReplaceDialog';
 import ReplacementSection from './ReplacementSection';
 import SuppliesStrip from './SuppliesStrip';
@@ -24,16 +28,19 @@ export default function HomePage() {
   // Never older than the latest DB change (a session that just started must not read as negative).
   const now = Math.max(tick, Date.now());
   const settings = useSettings();
-  const cycles = useActiveCycles();
+  const sets = useLensSets();
+  const lens = sets?.current;
+  const cycles = useActiveCycles(lens?.id);
+  const allCycles = useAllActiveCycles();
   const active = useActiveSession();
   const recent = useRecentSessions();
   const supplies = useSupplies();
-  const stock = useStock();
+  const stock = useStock(lens?.id);
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [dismissedId, setDismissedId] = useState(null);
   const [params, setParams] = useSearchParams();
 
-  // "Start new lenses" on a notification opens Home with ?replace=1.
+  // "Start new lenses" on a notification opens Home with ?replace=1 (and the lens it's about).
   useEffect(() => {
     if (params.get('replace') === '1') {
       setReplaceOpen(true);
@@ -41,7 +48,7 @@ export default function HomePage() {
     }
   }, [params, setParams]);
 
-  const loading = [settings, cycles, active, recent, supplies, stock].some((v) => v === undefined);
+  const loading = [settings, sets, cycles, allCycles, active, recent, supplies, stock].some((v) => v === undefined);
 
   const header = (
     <PageHeader
@@ -59,8 +66,10 @@ export default function HomePage() {
     />
   );
 
-  if (loading) return header;
+  if (loading || !lens) return header;
 
+  const multiple = sets.lenses.length > 1;
+  const wornLens = active ? sets.lenses.find((l) => l.id === active.lensId) : null;
   const sessions = active && !recent.some((s) => s.id === active.id) ? [...recent, active] : recent;
   const lastEnded = sessions
     .filter((s) => s.endedAt)
@@ -72,6 +81,8 @@ export default function HomePage() {
     <>
       {header}
       <div className="flex flex-col gap-4">
+        <LensSwitcher lenses={sets.lenses} current={lens} wornLensId={active?.lensId} />
+
         {showForgotten && (
           <ForgottenSessionCard
             key={active.id}
@@ -88,16 +99,22 @@ export default function HomePage() {
           lastEndedAt={lastEnded || null}
           now={now}
           maxHours={settings.maxWearHours}
+          lens={lens}
+          wornLensName={multiple ? wornLens?.name : null}
+          showLensName={multiple}
         />
 
         <ReplacementSection
           cycles={cycles}
-          settings={settings}
+          settings={lens}
+          title={multiple ? lens.name : null}
           now={now}
           onReplace={() => setReplaceOpen(true)}
         />
 
-        <SuppliesStrip supplies={supplies} stock={stock} now={now} replacementDays={settings.replacementDays} />
+        {multiple && <OtherLenses lenses={sets.lenses} current={lens} allCycles={allCycles} now={now} />}
+
+        <SuppliesStrip supplies={supplies} stock={stock} now={now} replacementDays={lens.replacementDays} />
 
         <Link
           to="/guide/red-flags"
@@ -114,6 +131,8 @@ export default function HomePage() {
         onClose={() => setReplaceOpen(false)}
         firstTime={!cycles.left && !cycles.right}
         stock={stock}
+        lens={lens}
+        showLensName={multiple}
       />
     </>
   );

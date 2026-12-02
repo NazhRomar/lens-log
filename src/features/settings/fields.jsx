@@ -14,6 +14,7 @@ export function LensTypeField({ lensType, replacementDays, onChange }) {
         name="lensType"
         legend="Lens type"
         options={TYPE_OPTIONS}
+        columns={3}
         value={lensType}
         onChange={(type) =>
           onChange({
@@ -28,11 +29,34 @@ export function LensTypeField({ lensType, replacementDays, onChange }) {
           label="Replace every"
           value={replacementDays}
           min={2}
-          max={90}
+          max={365}
           unit="days"
           onChange={(days) => onChange({ lensType, replacementDays: days })}
         />
       )}
+    </div>
+  );
+}
+
+/** Vision-correcting lenses, or colour / cosmetic lenses with no correction. */
+export function CosmeticField({ value, onChange }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Segmented
+        name="cosmetic"
+        legend="What are they for?"
+        options={[
+          { value: 'vision', label: 'Correction' },
+          { value: 'cosmetic', label: 'Colour only' },
+        ]}
+        value={value ? 'cosmetic' : 'vision'}
+        onChange={(v) => onChange(v === 'cosmetic')}
+      />
+      <p className="m-0 text-sm leading-relaxed text-muted">
+        {value
+          ? 'Colour lenses with no vision correction. They still expire and need the same care. Many are 3-month or yearly.'
+          : 'Lenses that correct your vision.'}
+      </p>
     </div>
   );
 }
